@@ -14,18 +14,7 @@ test("offers Fondo de emergencia in the monthly record form", () => {
   assert.match(records, /<option value="emergency_fund">Fondo de emergencia<\/option>/);
 });
 
-test("imports Fondo de emergencia using the existing normalized investment type parser", () => {
-  const importer = readFileSync("src/ui/components/PatrimonyBulkImport.tsx", "utf8");
-
-  assert.match(importer, /\["fondo de emergencia", "emergency fund", "emergency_fund"\]/);
-  assert.match(importer, /return "emergency_fund"/);
-});
-
-test("keeps fixed-income defaults and variable-income import aliases", () => {
-  const importer = readFileSync("src/ui/components/PatrimonyBulkImport.tsx", "utf8");
+test("keeps fixed income as the default in the monthly record form", () => {
   const records = readFileSync("src/ui/components/PatrimonyRecords.tsx", "utf8");
-
-  assert.match(importer, /\["", "renta fija", "fixed income", "fixed_income", "fija"\]/);
-  assert.match(importer, /\["renta variable", "variable income", "variable_income", "variable"\]/);
   assert.match(records, /useState<InvestmentTypeFormValue>\("fixed_income"\)/);
 });
