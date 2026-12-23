@@ -15,7 +15,6 @@
     "next": "^16.3.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "read-excel-file": "^9.3.10",
     "server-only": "^0.0.1"
   },
   "devDependencies": {

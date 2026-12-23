@@ -487,8 +487,7 @@ button {
 
 .form input,
 .form select,
-.form textarea,
-.file-upload {
+.form textarea {
   background: var(--background-soft);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -764,11 +763,6 @@ button {
   line-height: 1;
 }
 
-.import-card {
-  display: grid;
-  gap: 16px;
-}
-
 .compact-stack {
   gap: 16px;
 }
@@ -795,46 +789,6 @@ button {
 .tab-button.active {
   background: var(--primary);
   color: white;
-}
-
-.import-format-grid {
-  display: grid;
-  gap: 10px;
-}
-
-.import-format-grid div {
-  background: var(--background-soft);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  display: grid;
-  gap: 4px;
-  padding: 12px;
-}
-
-.import-format-grid span {
-  color: var(--muted);
-  font-size: 0.92rem;
-}
-
-.template-link {
-  background: var(--primary-soft);
-  border-radius: 12px;
-  color: var(--primary-dark);
-  font-weight: 900;
-  padding: 12px 14px;
-  text-align: center;
-  text-decoration: none;
-}
-
-.file-upload {
-  cursor: pointer;
-  display: grid;
-  gap: 8px;
-  font-weight: 800;
-}
-
-.file-upload input {
-  cursor: pointer;
 }
 
 .dashboard-card {

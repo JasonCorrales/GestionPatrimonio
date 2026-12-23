@@ -10,7 +10,6 @@ import {
 } from "@/application/use-cases/PatrimonyRecordService";
 import { createPatrimonyRecordRepository, getConfiguredDataSource } from "@/data/createPatrimonyRecordRepository";
 import { useCurrencyPreference } from "@/ui/currency";
-import { PatrimonyBulkImport } from "./PatrimonyBulkImport";
 
 type RecordsTab = "entry" | "history";
 type MovementTypeFormValue = PatrimonyMovementType | "";
@@ -199,7 +198,7 @@ export function PatrimonyRecords() {
         <p className="eyebrow">Registros</p>
         <h1>Registro mensual de patrimonio</h1>
         <p>
-          Capturá una fecha, categoría, tipo de movimiento, monto y nota. También podés importar registros desde una plantilla de Excel.
+          Capturá una fecha, categoría, tipo de movimiento, monto y nota.
         </p>
       </section>
 
@@ -226,7 +225,7 @@ export function PatrimonyRecords() {
           role="tab"
           type="button"
         >
-          Registro y carga masiva
+          Registro
         </button>
         <button
           aria-selected={activeTab === "history"}
@@ -336,19 +335,6 @@ export function PatrimonyRecords() {
             </div>
             <p className="message">{message}</p>
           </form>
-
-          <div className="content-stack compact-stack">
-            <PatrimonyBulkImport
-              categories={categories}
-              onImported={(importedRecords) => {
-                setRecords((current) => sortRecords([...importedRecords, ...current]));
-                setHistoryPage(1);
-                setMessage(`${importedRecords.length} registros importados desde Excel.`);
-                setActiveTab("history");
-              }}
-              service={service}
-            />
-          </div>
         </section>
       ) : (
         <section className="card history elevated-card">
