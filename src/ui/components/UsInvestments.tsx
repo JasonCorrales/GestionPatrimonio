@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentSession } from "@/data/supabase/auth";
-import { planIbkrPoll } from "@/ui/ibkrPolling";
+import { acceptIbkrStartConflict, getIbkrSyncAvailability, planIbkrPoll } from "@/ui/ibkrPolling";
 
 type Money = { amount: string; currency: string } | null;
 type Position = {
@@ -59,28 +59,20 @@ export function UsInvestments() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [pollFailures, setPollFailures] = useState(0);
+  const [nowMs, setNowMs] = useState(0);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const loadStatus = useCallback(async () => {
-    setLoading(true);
-    try {
-      const next = await apiRequest("/api/ibkr/portfolio/status");
-      setStatus(next);
-      setPollFailures(0);
-      setMessage(formatStatusMessage(next));
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "No se pudo leer IBKR.");
-    } finally {
-      setLoading(false);
-    }
+  const acceptStatus = useCallback((next: PortfolioStatus, receivedAt = Date.now()) => {
+    setStatus(next);
+    setNowMs(receivedAt);
+    setPollFailures(0);
   }, []);
 
   const continueSync = useCallback(async (jobId: string) => {
     setSyncing(true);
     try {
       const next = await apiRequest("/api/ibkr/sync", { action: "continue", jobId });
-      setStatus(next);
-      setPollFailures(0);
+      acceptStatus(next);
       setMessage(formatStatusMessage(next) ?? next.sync?.message ?? null);
     } catch (error) {
       if (error instanceof IbkrApiError && error.status === 403) {
@@ -94,14 +86,28 @@ export function UsInvestments() {
     } finally {
       setSyncing(false);
     }
-  }, []);
+  }, [acceptStatus]);
 
   useEffect(() => {
-    void Promise.resolve().then(loadStatus);
+    let current = true;
+    void Promise.resolve().then(async () => {
+      if (!current) return;
+      try {
+        const next = await apiRequest("/api/ibkr/portfolio/status");
+        if (!current) return;
+        acceptStatus(next);
+        setMessage(formatStatusMessage(next));
+      } catch (error) {
+        if (current) setMessage(error instanceof Error ? error.message : "No se pudo leer IBKR.");
+      } finally {
+        if (current) setLoading(false);
+      }
+    });
     return () => {
+      current = false;
       if (pollTimer.current) clearTimeout(pollTimer.current);
     };
-  }, [loadStatus]);
+  }, [acceptStatus]);
 
   useEffect(() => {
     if (pollTimer.current) clearTimeout(pollTimer.current);
@@ -113,14 +119,46 @@ export function UsInvestments() {
     };
   }, [continueSync, pollFailures, status?.sync]);
 
+  const availability = getIbkrSyncAvailability(status?.sync, nowMs);
+  const cooldown = availability.kind === "cooldown" ? availability : null;
+  const cooldownDeadlineMs = cooldown?.deadlineMs ?? null;
+  const activeSync = availability.kind === "active";
+  const canResumeSync = activeSync && pollFailures >= 3;
+
+  useEffect(() => {
+    if (cooldownDeadlineMs === null) return;
+    const deadlineMs = cooldownDeadlineMs;
+    let timer: ReturnType<typeof setTimeout>;
+
+    function scheduleExpiry() {
+      // This timer updates only the button state, never the broker or poll schedule.
+      timer = setTimeout(() => {
+        const currentTime = Date.now();
+        if (currentTime < deadlineMs) scheduleExpiry();
+        else setNowMs(currentTime);
+      }, Math.min(Math.max(0, deadlineMs - Date.now()), 2_147_483_647));
+    }
+
+    scheduleExpiry();
+    return () => clearTimeout(timer);
+  }, [cooldownDeadlineMs]);
+
   async function startSync() {
     setSyncing(true);
     try {
       const next = await apiRequest("/api/ibkr/sync", { action: "start" });
-      setStatus(next);
-      setPollFailures(0);
+      acceptStatus(next);
       setMessage(formatStatusMessage(next) ?? next.sync?.message ?? null);
     } catch (error) {
+      if (error instanceof IbkrApiError) {
+        const receivedAt = Date.now();
+        const next = acceptIbkrStartConflict(error.status, error.payload, receivedAt);
+        if (next) {
+          acceptStatus(next, receivedAt);
+          setMessage(getIbkrSyncAvailability(next.sync, receivedAt).kind === "active" ? "Hay una sincronización en curso." : null);
+          return;
+        }
+      }
       setMessage(error instanceof Error ? error.message : "No se pudo iniciar la sincronización.");
     } finally {
       setSyncing(false);
@@ -128,8 +166,6 @@ export function UsInvestments() {
   }
 
   const snapshot = status?.snapshot ?? null;
-  const activeSync = status?.sync && ["requested", "pending"].includes(status.sync.state);
-  const canResumeSync = Boolean(activeSync && pollFailures >= 3);
   const valuesByCurrency = useMemo(() => groupPositionValues(snapshot?.positions ?? []), [snapshot]);
   const performanceSummary = useMemo(() => derivePerformanceSummary(snapshot?.nav ?? null, snapshot?.positions ?? []), [snapshot]);
   const allocationsByCurrency = useMemo(() => deriveAllocations(snapshot?.positions ?? []), [snapshot]);
@@ -142,13 +178,21 @@ export function UsInvestments() {
           <h1>Inversiones USA</h1>
           <p>Lectura manual de snapshots de Interactive Brokers Flex. No muestra datos en vivo ni impacta los totales de patrimonio.</p>
         </div>
-        <button className="primary-action" disabled={syncing || (Boolean(activeSync) && !canResumeSync)} onClick={canResumeSync && status?.sync ? () => void continueSync(status.sync!.jobId) : startSync} type="button">
+        <button className="primary-action" disabled={loading || syncing || cooldown !== null || (activeSync && !canResumeSync)} aria-describedby={cooldown ? "ibkr-sync-cooldown" : undefined} onClick={canResumeSync && status?.sync ? () => void continueSync(status.sync!.jobId) : startSync} type="button">
           {syncing ? "Sincronizando..." : canResumeSync ? "Reanudar sincronización" : activeSync ? "Sincronizando..." : "Sincronizar manualmente"}
         </button>
       </section>
 
       {loading && !status ? <section className="card"><p className="muted">Cargando estado...</p></section> : null}
-      {message ? <section className="card status-banner"><strong>Estado</strong><p>{message}</p></section> : null}
+      {message || cooldown ? (
+        <section className="card status-banner" role="status">
+          <strong>Estado</strong>
+          {message ? <p>{message}</p> : null}
+          {cooldown ? (
+            <p id="ibkr-sync-cooldown">Podés volver a sincronizar a partir de <time dateTime={cooldown.timestamp}>{new Intl.DateTimeFormat("es-CR", { dateStyle: "medium", timeStyle: "medium" }).format(cooldown.deadlineMs)}</time>.</p>
+          ) : null}
+        </section>
+      ) : null}
       {status && !status.configured ? <section className="card"><h2>Integración no configurada</h2><p className="muted">Faltan variables de servidor para IBKR. No ingreses credenciales en el navegador.</p></section> : null}
       {status && !status.owner ? <section className="card"><h2>Acceso restringido</h2><p className="muted">Esta vista está disponible solo para el usuario propietario configurado.</p></section> : null}
 

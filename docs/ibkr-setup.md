@@ -7,7 +7,8 @@ This read-only integration imports the owner's Interactive Brokers Flex portfoli
 1. Apply `supabase/migrations/012_create_ibkr_portfolio.sql` manually in Supabase SQL editor.
 2. Configure server-only environment variables in local/Vercel.
 3. Sign in as the configured owner user and open `/investments`.
-4. Click **Sincronizar manualmente** and wait for the pending Flex job to complete.
+4. Click **Sincronizar manualmente** and wait for the pending Flex job to complete. An existing active job is followed instead of starting a new one. If automatic continuation stops after repeated failures, click **Reanudar sincronización** to continue that same job.
+5. If the last job has ended but the server cooldown is still active, the page shows when you can retry in your local time. **Sincronizar manualmente** becomes available at that time without a reload or an automatic request.
 
 ## Server-only environment
 
@@ -47,7 +48,7 @@ API errors may include a fixed `errorCode` and `errorStage` so the owner can ide
 
 | Code | Meaning |
 | --- | --- |
-| `cooldown_active` | A sync is already active or the DB cooldown is still in effect. Wait for the UI to allow a retry; do not bypass the cooldown. |
+| `cooldown_active` | A sync is already active or the DB cooldown is still in effect. The page follows a known active job or shows the server's retry time. If the server cannot supply usable status, the diagnostic remains visible; do not bypass the cooldown. |
 | `PGRST202` | Supabase/PostgREST cannot find the expected RPC in its schema cache; check that the migration was applied and schema cache refreshed. |
 | `42501` | Permission denied; check service-role-only server configuration and grants. |
 | `42P01` | Expected IBKR table or relation is missing; check migration application. |
@@ -63,7 +64,8 @@ For troubleshooting, share only the safe code/stage and whether the action was s
 - [ ] Non-owner sessions see a restricted-state message; API returns 403.
 - [ ] Missing server-only configuration returns a closed failure without secrets.
 - [ ] Manual sync creates one DB-gated job; duplicate clicks are disabled while pending.
-- [ ] Pending jobs poll with POST only, respecting the next attempt timestamp.
+- [ ] Pending jobs poll with POST only, respecting the next attempt timestamp, including after a start conflict that returns a pending job.
+- [ ] A terminal job with a future server cooldown disables manual start and shows the local retry time, including after a start conflict. At expiry the button re-enables without a request.
 - [ ] Failed refreshes keep the previous successful snapshot visible.
 - [ ] Report date and last sync time are displayed separately.
 - [ ] NAV/cash preserve true currency; mixed position values are grouped by currency.
