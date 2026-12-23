@@ -15,3 +15,14 @@ test("the records page still exposes manual entry and history", () => {
   assert.match(records, /onClick=\{\(\) => setActiveTab\("history"\)\}/);
   assert.match(records, /Movimientos registrados/);
 });
+
+test("manual entry fills the panel with balanced fields and stacks them on small screens", () => {
+  const styles = readFileSync("src/app/globals.css", "utf8");
+
+  assert.match(records, /activeTab === "entry" \? \(\s*<section>\s*<form className="[^"]*\brecord-entry-form\b/);
+  assert.match(records, /<label className="record-entry-wide">\s*Nota/);
+  assert.match(records, /className="form-actions record-entry-wide"/);
+  assert.match(styles, /\.record-entry-form\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(styles, /\.record-entry-form > \.record-entry-wide\s*\{\s*grid-column: 1 \/ -1;/);
+  assert.match(styles, /@media \(max-width: 640px\) \{[^}]*\.record-entry-form\s*\{\s*grid-template-columns: minmax\(0, 1fr\);/);
+});

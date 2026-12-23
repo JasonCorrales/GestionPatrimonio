@@ -239,9 +239,9 @@ export function PatrimonyRecords() {
       </div>
 
       {activeTab === "entry" ? (
-        <section className="two-column-grid">
-          <form className="card form elevated-card" onSubmit={handleRecordSubmit}>
-            <div>
+        <section>
+          <form className="card form elevated-card record-entry-form" onSubmit={handleRecordSubmit}>
+            <div className="record-entry-wide">
               <p className="eyebrow">Formulario</p>
               <h2>{editingRecordId ? "Editar registro" : "Nuevo registro"}</h2>
             </div>
@@ -318,12 +318,12 @@ export function PatrimonyRecords() {
               />
             </label>
 
-            <label>
+            <label className="record-entry-wide">
               Nota
               <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
             </label>
 
-            <div className="form-actions">
+            <div className="form-actions record-entry-wide">
               <button type="submit">
                 {editingRecordId ? "Actualizar registro" : "Guardar registro"}
               </button>
@@ -333,7 +333,7 @@ export function PatrimonyRecords() {
                 </button>
               ) : null}
             </div>
-            <p className="message">{message}</p>
+            <p className="message record-entry-wide">{message}</p>
           </form>
         </section>
       ) : (
