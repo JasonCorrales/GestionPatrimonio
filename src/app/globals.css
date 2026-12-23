@@ -473,6 +473,14 @@ button {
   gap: 16px;
 }
 
+.record-entry-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.record-entry-form > .record-entry-wide {
+  grid-column: 1 / -1;
+}
+
 .form h2,
 .history h2,
 .card h2 {
@@ -1265,6 +1273,10 @@ button {
 }
 
 @media (max-width: 640px) {
+  .record-entry-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .page-container,
   .topbar,
   .sidebar {
